@@ -1,0 +1,20 @@
+config_version=5
+
+[application]
+config/name="Rootstock"
+config/description="A small, local-only Git client with repository upkeep built in."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+run/low_processor_mode=true
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.098, 0.125, 0.114, 1)
+
+[display]
+window/size/viewport_width=1360
+window/size/viewport_height=860
+window/dpi/allow_hidpi=true
+window/subwindows/embed_subwindows=false
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

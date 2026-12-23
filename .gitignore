@@ -2,3 +2,5 @@
 *.uid
 .DS_Store
 shots/
+build/
+*.import

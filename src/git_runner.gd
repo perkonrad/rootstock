@@ -15,6 +15,13 @@ static func locate() -> String:
 	OS.set_environment("GIT_PAGER", "cat")
 	OS.set_environment("LC_ALL", "C.UTF-8" if OS.get_name() == "Linux" else "en_US.UTF-8")
 	OS.set_environment("LANGUAGE", "en")
+	# Apps opened from Finder don't get Homebrew's folders, which Git's helpers (LFS, GPG) need.
+	if OS.get_name() == "macOS":
+		var path := OS.get_environment("PATH")
+		for extra in ["/usr/local/bin", "/opt/homebrew/bin"]:
+			if not extra in path.split(":") and DirAccess.dir_exists_absolute(extra):
+				path = extra + ":" + path
+		OS.set_environment("PATH", path)
 	# Apps started from a desktop often get a short PATH, so check the usual places too.
 	for candidate in ["git", "/opt/homebrew/bin/git", "/usr/local/bin/git", "/usr/bin/git",
 			"C:/Program Files/Git/cmd/git.exe"]:

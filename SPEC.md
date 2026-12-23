@@ -22,6 +22,7 @@ from the installed `git` command.
 | Stash | Save (including untracked files), apply, pop, drop |
 | Worktrees | Map of every worktree. Open each in its own window; compare, merge, copy or move changes between them; create and remove |
 | Shared submodules | Optional mode: one local copy per submodule, checked out as a worktree wherever it is needed |
+| Colours | System, light or dark appearance, with ten colour schemes |
 | Interface size | Follows the screen, adjustable from 80% to 250%, applied to every window |
 | Remotes | Fetch from every remote; push the current branch, publishing it if it is new. Never forces |
 | Upkeep | Health report, tidy, verify, large-file finder, merged-branch cleanup, backup to file |

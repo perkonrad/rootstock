@@ -44,7 +44,7 @@ func _ready() -> void:
 	var gap = Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	var bar = Look.row([Look.button("☰", toggle_side, false, "Hide or show the sidebar"), title, where, gap, fetch_button, push_button, Look.button("New Branch", func(): new_branch("HEAD")),
-		Look.button("Stash", _stash), pop_button, hub.zoom_control()])
+		Look.button("Stash", _stash), pop_button, hub.look_button(), hub.zoom_control()])
 	go_on = Look.button("Continue", func(): act("Continuing", func(): return repo.operation_do("continue"), "Finished."), true)
 	banner.add_theme_stylebox_override("panel", Look.box(Look.RAISED, 10, 5, Look.ACCENT))
 	banner.add_child(Look.row([banner_text, Look.button("Resolve", func(): show_tab("Conflicts")), go_on,
@@ -143,6 +143,8 @@ func _update() -> void:
 		"%d %s to resolve." % [n, "file" if n == 1 else "files"] if n > 0 else "All conflicts are resolved."]
 	go_on.visible = state.operation != ""
 	go_on.disabled = n > 0
+	if hub.retheme_later:
+		hub._theme_changed.call_deferred()
 	hub.menus.update()
 	_fill_side()
 	for v in tabs.get_children():

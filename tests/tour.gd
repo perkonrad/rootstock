@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 func settle(s = null) -> void:
 	for i in 12: await process_frame
-	while hub.busy or (s and s.refreshing): await process_frame
+	while hub.busy or hub.jobs > 0 or (s and s.refreshing): await process_frame
 	await create_timer(0.25).timeout
 	for x in hub.sessions.values():
 		for c in x.get_children():
@@ -22,7 +22,7 @@ func settle(s = null) -> void:
 
 func shot(name: String, w: Window = null) -> void:
 	await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)   # works even when the window is covered
 	(w if w else root).get_texture().get_image().save_png(out.path_join(name + ".png"))
 
 
@@ -117,7 +117,8 @@ func run() -> void:
 	OS.low_processor_usage_mode = false
 	hub = load("res://main.tscn").instantiate()
 	hub.native_menus = false
-	hub.settings = "user://tour-recent.json"
+	hub.settings = "user://tour-settings.json"
+	DirAccess.remove_absolute(hub.settings)
 	root.add_child(hub)
 	await process_frame
 	await shot("0-home")
@@ -210,12 +211,8 @@ func run() -> void:
 	s = hub.sessions[s.repo.path]
 	await settle(s)
 	print("appearance change keeps the message and tab: ", s.tabs.get_child(0).message.text, ", ", s.tabs.get_current_tab_control().name)
-	var look = load("res://ui/look.gd")
-	look.use_appearance(false)
-	hub.theme = look.theme()
-	hub.sessions.clear()
-	hub.open_main(demo + "/garden")
-	s = hub.sessions.values()[0]
+	hub.set_look("Light", "Default")
+	s = hub.main_session()
 	await settle(s)
 	for t in ["Changes", "History", "Worktrees"]:
 		s.show_tab(t)

@@ -8,11 +8,14 @@ const TABS := ["Changes", "History", "Worktrees", "Conflicts", "Upkeep", "Recove
 var hub
 var checks := []   # [menu, item index, callable that says whether it is available]
 var recent := PopupMenu.new()
+var appearance := PopupMenu.new()
+var scheme := PopupMenu.new()
+const Schemes := preload("res://ui/schemes.gd")
 
 
 func _init(owner_hub) -> void:
 	hub = owner_hub
-	prefer_global_menu = true
+	prefer_global_menu = hub.native_menus
 
 
 func _ready() -> void:
@@ -48,6 +51,8 @@ func _ready() -> void:
 	view.append_array([[],
 		["Hide or Show Sidebar", CMD | (KEY_MASK_CTRL if OS.get_name() == "macOS" else KEY_MASK_ALT) | KEY_S, func(): hub.active().toggle_side(), project],
 		["Refresh", CMD | KEY_R, func(): hub.active().refresh(), project], [],
+		["Appearance", appearance],
+		["Color Scheme", scheme], [],
 		["Zoom In", CMD | KEY_EQUAL, func(): hub.change_zoom(1)],
 		["Zoom Out", CMD | KEY_MINUS, func(): hub.change_zoom(-1)],
 		["Actual Size", CMD | KEY_0, func(): hub.change_zoom(0)], [],
@@ -55,6 +60,12 @@ func _ready() -> void:
 			var w = hub.focused_window()
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN]])
 	_menu("View", view)
+	for n in ["System", "Light", "Dark"]:
+		appearance.add_radio_check_item(n)
+	for n in Schemes.names():
+		scheme.add_radio_check_item(n)
+	appearance.index_pressed.connect(func(i): hub.set_look(appearance.get_item_text(i), hub.scheme))
+	scheme.index_pressed.connect(func(i): hub.set_look(hub.appearance, scheme.get_item_text(i)))
 	_menu("Repository", [
 		["Commit", CMD | KEY_ENTER, func():
 			hub.active().show_tab("Changes")
@@ -107,6 +118,10 @@ func _menu(title: String, items: Array) -> PopupMenu:
 
 
 func update() -> void:
+	for i in appearance.item_count:
+		appearance.set_item_checked(i, appearance.get_item_text(i) == hub.appearance)
+	for i in scheme.item_count:
+		scheme.set_item_checked(i, scheme.get_item_text(i) == hub.scheme)
 	for c in checks:
 		c[0].set_item_disabled(c[1], not c[2].call())
 

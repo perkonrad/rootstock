@@ -20,13 +20,14 @@ var page := Control.new()
 var menus
 var native_menus := true   # the demo tour turns this off to photograph menus
 var frame := {}
+var appearance := "System"   # or "Light" or "Dark"
+var scheme := "Default"
 var retheme_later := false
 var note := Label.new()
 
 
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
-	_appearance()
 	DisplayServer.set_system_theme_change_callback(_theme_changed)
 	get_tree().auto_accept_quit = false
 	Git.locate()
@@ -34,7 +35,10 @@ func _ready() -> void:
 	if saved is Dictionary:
 		recent = saved.get("recent", [])
 		frame = saved.get("frame", {})
+		appearance = saved.get("appearance", appearance)
+		scheme = saved.get("scheme", scheme)
 		zoom = clampf(saved.get("zoom", zoom), ZOOM[0], ZOOM[-1])
+	_appearance()
 	get_tree().node_added.connect(func(n):
 		if n is Window: _scale_window(n))
 	_size_window(get_window(), Vector2(1360, 860))
@@ -54,8 +58,26 @@ func _ready() -> void:
 		open_main(args[0])
 
 
+func is_dark() -> bool:
+	if appearance != "System":
+		return appearance == "Dark"
+	return DisplayServer.is_dark_mode() or not DisplayServer.is_dark_mode_supported()
+
+
+func set_look(new_appearance: String, new_scheme: String) -> void:
+	appearance = new_appearance
+	scheme = new_scheme
+	_store()
+	menus.update()
+	_theme_changed()
+	if retheme_later:
+		var s = active()
+		if s:
+			s.say("The new colours will appear once the open conflicts are resolved.")
+
+
 func _appearance() -> void:
-	Look.use_appearance(DisplayServer.is_dark_mode() or not DisplayServer.is_dark_mode_supported())
+	Look.use_appearance(is_dark(), scheme)
 	RenderingServer.set_default_clear_color(Look.BG)
 	theme = Look.theme()
 
@@ -228,6 +250,10 @@ func change_zoom(step: int) -> void:
 	_store()
 
 
+func look_button() -> Button:
+	return Look.button("◐", func(): set_look("Light" if is_dark() else "Dark", scheme), false, "Switch between light and dark. More under View.")
+
+
 func zoom_control() -> Control:
 	var l = Look.label("%d%%" % roundi(zoom * 100), Look.MUTED, 13)
 	l.add_to_group("zoom")
@@ -258,7 +284,7 @@ func _input(e: InputEvent) -> void:
 func _store() -> void:
 	var f = FileAccess.open(settings, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"recent": recent, "zoom": zoom, "frame": frame}))
+		f.store_string(JSON.stringify({"recent": recent, "zoom": zoom, "appearance": appearance, "scheme": scheme, "frame": frame}))
 		f.close()
 
 
@@ -294,7 +320,7 @@ func show_home() -> void:
 		Look.label("Look after the Git repositories on this computer.", Look.MUTED, 16),
 		Look.row([Look.button("Open Folder…", func(): pick(func(d): open_main(d)), true),
 			Look.button("Create Repository…", func(): pick(func(d): open_main(d, true)))]),
-		note, zoom_control(), Look.label("Recent", Look.MUTED, 13), scroll], 14)
+		note, Look.row([look_button(), zoom_control()]), Look.label("Recent", Look.MUTED, 13), scroll], 14)
 	box.custom_minimum_size.x = 620
 	var center = CenterContainer.new()
 	center.set_anchors_preset(PRESET_FULL_RECT)

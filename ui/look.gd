@@ -1,6 +1,8 @@
 extends RefCounted
 ## Colours, theme and small widget helpers.
 
+const Schemes := preload("res://ui/schemes.gd")
+
 static var BG: Color
 static var PANEL: Color
 static var RAISED: Color
@@ -18,8 +20,8 @@ static var LANES := []
 
 
 ## Follows the system's light or dark appearance.
-static func use_appearance(dark: bool) -> void:
-	var c := (["19201d", "212a26", "2d3833", "3d4a44", "3b4842", "e6eae3", "a3b0a8", "e2b04a", "6fb1e0", "e58f65", "8fc97a", "ea7a72"]
+static func use_appearance(dark: bool, scheme_name := "Default") -> void:
+	var c := (["19201d", "212a26", "2d3833", "3d4a44", "3b4842", "e6eae3", "a3b0a8", "e2b04a", "6fb1e0", "e58f65", "8fc97a", "f0867e"]
 		if dark else ["f4f6f3", "ffffff", "e9edE8", "d6ddd6", "c5cdc6", "1b211e", "57625c", "8a5a00", "1c689f", "a8481a", "2c7328", "b8322a"])
 	var v := c.map(func(h): return Color(h))
 	BG = v[0]; PANEL = v[1]; RAISED = v[2]; SELECT = v[3]; LINE = v[4]; INK = v[5]; MUTED = v[6]
@@ -28,6 +30,25 @@ static func use_appearance(dark: bool) -> void:
 		else ["7d4699", "8a5a00", "17756a", "a93a63", "616b14"]).map(func(h): return Color(h))
 	var system := DisplayServer.get_accent_color()
 	TINT = system if system.a > 0 else ACCENT
+	var scheme := Schemes.find(scheme_name)
+	if scheme[1] == "":
+		return
+	var accent := Color(scheme[1])
+	var amount := 0.07 if dark else 0.04
+	BG = BG.lerp(accent, amount)
+	PANEL = PANEL.lerp(accent, amount * (1.0 if dark else 0.4))
+	RAISED = RAISED.lerp(accent, amount * 1.3)
+	SELECT = SELECT.lerp(accent, amount * 3)
+	LINE = LINE.lerp(accent, amount * 3)
+	TINT = Schemes.readable(accent, BG, 3.0)
+	ACCENT = Schemes.readable(Color(scheme[2]), RAISED, 4.5)
+	INK = Schemes.readable(INK, SELECT, 7.0)
+	MUTED = Schemes.readable(MUTED, RAISED, 4.5)
+	GOOD = Schemes.readable(GOOD, SELECT, 4.5)
+	BAD = Schemes.readable(BAD, SELECT, 4.5)
+	LANES = Schemes.distinct(scheme[3], LANES, BG)
+	SIDE_A = Schemes.readable(LANES[0], RAISED, 4.5)
+	SIDE_B = Schemes.readable(LANES[1], RAISED, 4.5)
 
 
 static func lane(i: int) -> Color:
@@ -104,23 +125,48 @@ static func theme() -> Theme:
 		s.content_margin_right = 14
 		t.set_stylebox(state, "Primary", s)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		t.set_color(c, "Primary", Color.BLACK if TINT.get_luminance() > 0.45 else Color.WHITE)
+		t.set_color(c, "Primary", Schemes.ink_on(TINT))
 	for type in ["Button", "MenuButton", "OptionButton", "CheckBox", "CheckButton"]:
 		for c in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 			t.set_color(c, type, INK)
 	for type in ["CheckBox", "CheckButton"]:
 		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			t.set_stylebox(state, type, box(Color.TRANSPARENT, 5))
-		for c in ["checkbox_checked_color", "button_checked_color"]:
-			t.set_color(c, type, TINT.lightened(0.2))
-		for c in ["checkbox_unchecked_color", "button_unchecked_color"]:
-			t.set_color(c, type, MUTED)
+		for c in ["checkbox_checked_color", "button_checked_color", "checkbox_unchecked_color", "button_unchecked_color"]:
+			t.set_color(c, type, Color.WHITE)
+	# Drawn here because Godot's own empty boxes are solid grey, which looks ticked in light mode.
+	for faded in [false, true]:
+		var end := "_disabled" if faded else ""
+		var ring := Color(MUTED, 0.45) if faded else MUTED
+		var fill := Color(TINT, 0.45) if faded else TINT
+		var mark := Schemes.ink_on(TINT)
+		var empty_box := _icon(16, _shape('rect x="1.5" y="1.5" width="13" height="13" rx="3"', BG, ring))
+		var ticked := _icon(16, _shape('rect x="1.5" y="1.5" width="13" height="13" rx="3"', fill, fill)
+			+ '<path d="M4.5 8.2 7 10.7 11.6 5.6" fill="none" stroke="#%s" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' % mark.to_html(false))
+		var empty_dot := _icon(16, _shape('circle cx="8" cy="8" r="6.2"', BG, ring))
+		var dotted := _icon(16, _shape('circle cx="8" cy="8" r="6.2"', fill, fill) + _shape('circle cx="8" cy="8" r="2.4"', mark, mark))
+		for type in ["CheckBox", "PopupMenu"]:
+			t.set_icon("unchecked" + end, type, empty_box)
+			t.set_icon("checked" + end, type, ticked)
+			t.set_icon("radio_unchecked" + end, type, empty_dot)
+			t.set_icon("radio_checked" + end, type, dotted)
+		for way in ["", "_mirrored"]:
+			var on_x: int = 11 if way else 25
+			t.set_icon("unchecked" + end + way, "CheckButton", _icon(36, _shape('rect x="1" y="1" width="34" height="18" rx="9"', BG, ring) + _shape('circle cx="%d" cy="10" r="5.5"' % (36 - on_x), ring, ring), 20))
+			t.set_icon("checked" + end + way, "CheckButton", _icon(36, _shape('rect x="1" y="1" width="34" height="18" rx="9"', fill, fill) + _shape('circle cx="%d" cy="10" r="5.5"' % on_x, mark, mark), 20))
 	t.set_color("font_color", "Label", INK)
 	t.set_color("font_color", "PopupMenu", INK)
 	t.set_color("font_hover_color", "PopupMenu", INK)
 	t.set_color("font_disabled_color", "PopupMenu", Color(MUTED, 0.6))
 	t.set_stylebox("hover", "PopupMenu", box(SELECT, 4, 4))
-	t.set_color("font_color", "MenuBar", INK)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		t.set_color(c, "MenuBar", INK)
+	t.set_color("font_disabled_color", "MenuBar", Color(MUTED, 0.6))
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var item := box(BG if state in ["normal", "disabled"] else SELECT, 5, 4)
+		item.content_margin_left = 10
+		item.content_margin_right = 10
+		t.set_stylebox(state, "MenuBar", item)
 	t.set_color("caret_color", "LineEdit", INK)
 	t.set_color("caret_color", "TextEdit", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
@@ -162,6 +208,15 @@ static func theme() -> Theme:
 	t.set_constant("v_separation", "PopupMenu", 8)
 	t.set_stylebox("panel", "AcceptDialog", box(PANEL, 16, 0))
 	return t
+
+
+static func _shape(shape: String, fill: Color, line: Color) -> String:
+	return '<%s fill="#%s" fill-opacity="%.2f" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.3"/>' % [
+		shape, fill.to_html(false), fill.a, line.to_html(false), line.a]
+
+
+static func _icon(width: int, shapes: String, height := 16) -> Texture2D:
+	return DPITexture.create_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s</svg>' % [width, height, shapes])
 
 
 static func _tab(color: Color, line: Color) -> StyleBoxFlat:
